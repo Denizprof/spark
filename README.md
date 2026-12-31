@@ -6,7 +6,7 @@ Spark is a command bar for Windows, macOS and Linux. Press <kbd>Ctrl</kbd>+<kbd>
 
 ![Spark's bar with "vis" typed, suggesting Visual Studio Code](docs/bar.png)
 
-[Download the latest version](https://github.com/Denizprof/spark/releases/latest) · [Report a problem](https://github.com/Denizprof/spark/issues/new/choose)
+[Download the latest version](https://github.com/Denizprof/Spark/releases/latest) · [Report a problem](https://github.com/Denizprof/Spark/issues/new/choose)
 
 - **Apps:** type part of a name (`chr`, `vsc`, `studio code`) and press <kbd>Enter</kbd>. The first letters of each word work too.
 - **Sums:** type `12*7` and the bar shows `= 84` while you type.
@@ -16,7 +16,7 @@ Spark is a command bar for Windows, macOS and Linux. Press <kbd>Ctrl</kbd>+<kbd>
 
 ## Download
 
-Get the latest version from [**Releases**](https://github.com/Denizprof/spark/releases/latest):
+Get the latest version from [**Releases**](https://github.com/Denizprof/Spark/releases/latest):
 
 | Your computer | File |
 | --- | --- |
@@ -106,7 +106,7 @@ Settings, notes (`notes.md`), to-dos (`todo.txt`) and plugins are kept in your u
 
 ## Build from source
 
-> **Just want to use Spark?** You don't need any of this. Download it from [Releases](https://github.com/Denizprof/spark/releases/latest). The tools below are only for building it yourself.
+> **Just want to use Spark?** You don't need any of this. Download it from [Releases](https://github.com/Denizprof/Spark/releases/latest). The tools below are only for building it yourself.
 
 | You need | Version | Check with |
 | --- | --- | --- |
