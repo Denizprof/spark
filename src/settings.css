@@ -1,12 +1,13 @@
 :root {
-  --paper: #f7f6f3;
+  --paper: #f4f5f7;
   --sheet: #ffffff;
-  --line: #e8e5df;
-  --ink: #1f1e1c;
-  --soft: #85827b;
-  --accent: #d97757;
-  --accent-ink: #b85a3b;
-  --field: #f3f1ed;
+  --line: #dfe1e6;
+  --ink: #1c1f26;
+  --soft: #656b78;
+  --accent: #2b59c3;
+  --accent-ink: #1f4499;
+  --on-accent: #ffffff;
+  --field: #eff1f4;
   --danger: #b4452c;
   --ui: "Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
   --mono: "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
@@ -14,12 +15,15 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #1b1b1a;
-    --sheet: #242422;
-    --line: #34332f;
-    --ink: #ecebe7;
-    --soft: #8f8c84;
-    --field: #2d2c29;
+    --accent: #8fb0ff;
+    --accent-ink: #b3c9ff;
+    --on-accent: #14203c;
+    --paper: #1b1c20;
+    --sheet: #24262b;
+    --line: #363941;
+    --ink: #eceef3;
+    --soft: #9aa1b2;
+    --field: #2d3037;
   }
 }
 
@@ -48,20 +52,17 @@ main {
   gap: 8px;
   margin-bottom: 18px;
 }
-.glyph { color: var(--accent); font-size: 20px; line-height: 1; transform: translateY(2px); }
+.glyph svg { width: 13px; fill: #e5a000; vertical-align: -3px; }
 .name { font-size: 17px; font-weight: 600; letter-spacing: -0.2px; }
 .version { color: var(--soft); font-size: 12px; }
 
 /* ---------- section headings */
 h2 {
   margin: 20px 2px 7px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.6px;
-  text-transform: uppercase;
-  color: var(--soft);
 }
-h2 small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
+h2 small { font-size: 12px; font-weight: 400; color: var(--soft); margin-left: 6px; }
 
 /* ---------- grouped rows */
 .group {
@@ -197,7 +198,7 @@ summary::before {
   transition: transform 0.15s;
 }
 details[open] summary::before { transform: rotate(45deg) translateY(-3px); }
-summary span { font-size: 11px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--soft); }
+summary span { font-size: 13px; font-weight: 600; }
 summary small { color: var(--soft); font-size: 12px; }
 summary:hover span { color: var(--ink); }
 details .group { margin-top: 8px; }
@@ -235,7 +236,7 @@ button.text { background: none; color: var(--soft); padding-left: 0; }
 button.text:hover { color: var(--ink); }
 button.quiet { background: var(--sheet); border-color: var(--line); color: var(--ink); }
 button.quiet:hover { border-color: var(--soft); }
-button.go { background: var(--accent); color: #fff; }
+button.go { background: var(--accent); color: var(--on-accent); }
 button.go:hover { background: var(--accent-ink); }
 button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
