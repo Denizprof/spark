@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spark: a command bar for Windows, macOS and Linux</title>
+<meta name="description" content="Press a shortcut, type a few letters, and Spark opens an app, does a sum, saves a note or sets a timer.">
+<meta property="og:title" content="Spark, a command bar for your desktop">
+<meta property="og:description" content="Opens apps, does sums, saves notes, sets timers. About 2 MB to download.">
+<meta name="theme-color" content="#ffc53d">
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top wrap">
+  <a class="brand" href="#"><svg viewBox="10 7 45 50" aria-hidden="true"><path d="M33 9 12 36h12.5L21 55l22-28H30zM38 47h15v7H38z"/></svg>Spark</a>
+  <nav><a href="#commands">Commands</a><a href="https://github.com/Denizprof/spark">GitHub</a></nav>
+</header>
+
+<main>
+  <section class="hero wrap">
+    <h1>Type three letters. It opens.</h1>
+    <p class="lead">Spark is a bar that appears over whatever you are doing when you press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd>. This one works. Try it.</p>
+
+    <div class="bar" id="bar">
+      <div class="row">
+        <svg viewBox="10 7 35 50" aria-hidden="true"><path d="M33 9 12 36h12.5L21 55l22-28H30z"/></svg>
+        <input id="input" aria-label="Spark command" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Open an app, search, calculate…">
+        <output id="preview"></output>
+      </div>
+      <ul id="suggestions" hidden></ul>
+      <pre id="output" role="status" hidden></pre>
+    </div>
+    <div class="tries" id="tries">
+      <button>vis</button><button>= 2^10 / 3</button><button>conv 5 km mi</button><button>pick pizza, sushi, tacos</button><button>until 2027-06-20</button><button>roman 2027</button>
+    </div>
+    <p class="fine">The bar above runs Spark's own command engine in this page, with ten made-up apps. Nothing you type leaves your browser.</p>
+    <a class="get" href="https://github.com/Denizprof/spark/releases/latest">Download for Windows, macOS or Linux</a>
+  </section>
+
+  <section class="commands" id="commands">
+    <div class="wrap">
+      <div class="cmd-head">
+        <h2><span id="count">All</span> commands, one box</h2>
+        <label>Find one <input id="filter" type="search" placeholder="timer, colour, json…"></label>
+      </div>
+      <ul id="list"></ul>
+      <p id="none" hidden>No built-in command does that. You could write it: see below.</p>
+    </div>
+  </section>
+
+  <section class="own wrap">
+    <div>
+      <h2>Missing one? Write it.</h2>
+      <p>Drop a <code>.js</code> file in Spark's plugins folder and type <code>reload</code>. The command shows up in suggestions like the built-in ones. If the file breaks, Spark names it and keeps running.</p>
+      <p>Type <button class="inline" id="shout">shout hello</button> to run this one here.</p>
+    </div>
+<pre class="code"><code>// plugins/shout.js
+export default function (spark) {
+  spark.command('shout',
+    { help: 'shout &lt;text&gt; - make it loud' },
+    (text) => text.toUpperCase() + '!');
+}</code></pre>
+  </section>
+
+  <section class="facts wrap">
+    <div><h3>Your notes are files</h3><p>Notes, to-dos and settings sit in a folder on your computer. Put a folder named <code>spark_data</code> next to the program and it runs from a USB stick.</p></div>
+    <div><h3>Online only when asked</h3><p><code>weather</code>, <code>fx</code> and <code>whatis</code> contact a web service when you use them. <code>ask</code> talks to a model on your own machine through Ollama.</p></div>
+    <div><h3>Small</h3><p>Spark uses the web engine your system already has. The Windows installer is about 2 MB.</p></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p class="big">Ctrl Shift Space</p>
+    <p><a href="https://github.com/Denizprof/spark/releases/latest">Download</a> <a href="https://github.com/Denizprof/spark">Source code</a> <a href="https://github.com/Denizprof/spark/issues/new/choose">Report a problem</a></p>
+    <p class="fine">Free to use. The code is public to read, but it is not open source: see the licence on GitHub.</p>
+  </div>
+</footer>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
