@@ -6,6 +6,7 @@
 //   platform,                       'windows' | 'macos' | 'linux' | 'test'
 //   getConfig(),                    current config object
 //   openUrl(url), openTarget(text)  open a website / a file, folder or app (-> true/false)
+//   apps: { list(), launch(id) }    installed apps as [{ name, id }]
 //   openFolder(kind),               downloads | desktop | documents | pictures | music | videos | data | config
 //   files: { read(name), write(name, text), append(name, text) }   files in Spark's data folder
 //   clipboard: { read(), write(text) }, clipHistory(),
@@ -15,125 +16,10 @@
 //   quit(), openSettings(), reload(), importModule(code)
 // }
 
+import { SURE, findApps } from './apps.js';
+import { formatNumber, safeEval } from './calc.js';
+
 const FAILURE = /^(Usage|Couldn't|Error)/;
-const MAX_EXPONENT = 1000;
-const MAX_RESULT_BITS = 14000;
-
-// ---------------------------------------------------------------- calculator
-// A tiny recursive-descent parser. Input is never run as code: anything that
-// is not a number, an operator or a parenthesis is rejected. Integers use
-// BigInt so results stay exact; decimals use Number.
-
-function tokenize(src) {
-  const tokens = [];
-  const re = /\s*(?:(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)|(\*\*|\/\/|[-+*/%^()]))/y;
-  let pos = 0;
-  while (pos < src.length) {
-    re.lastIndex = pos;
-    const m = re.exec(src);
-    if (!m) {
-      if (/^\s*$/.test(src.slice(pos))) break;
-      throw new Error(`unsupported input near "${src.slice(pos, pos + 10).trim()}"`);
-    }
-    pos = re.lastIndex;
-    if (m[1] !== undefined) tokens.push({ t: 'num', v: /^\d+$/.test(m[1]) ? BigInt(m[1]) : parseFloat(m[1]) });
-    else tokens.push({ t: 'op', v: m[2] === '^' ? '**' : m[2] });
-  }
-  return tokens;
-}
-
-const bothBig = (a, b) => typeof a === 'bigint' && typeof b === 'bigint';
-const num = (x) => Number(x);
-const bitLength = (n) => (n < 0n ? -n : n).toString(2).length;
-
-function applyOp(op, a, b) {
-  const zero = () => { throw new Error('division by zero'); };
-  switch (op) {
-    case '+': return bothBig(a, b) ? a + b : num(a) + num(b);
-    case '-': return bothBig(a, b) ? a - b : num(a) - num(b);
-    case '*': return bothBig(a, b) ? a * b : num(a) * num(b);
-    case '/':
-      if (num(b) === 0) zero();
-      return bothBig(a, b) && a % b === 0n ? a / b : num(a) / num(b);
-    case '//':
-      if (num(b) === 0) zero();
-      if (bothBig(a, b)) {
-        let q = a / b;
-        if (a % b !== 0n && (a < 0n) !== (b < 0n)) q -= 1n;
-        return q;
-      }
-      return Math.floor(num(a) / num(b));
-    case '%':
-      if (num(b) === 0) zero();
-      if (bothBig(a, b)) return ((a % b) + b) % b; // Python-style: sign follows the divisor
-      return num(a) - num(b) * Math.floor(num(a) / num(b));
-    case '**': {
-      if (Math.abs(num(b)) > MAX_EXPONENT) throw new Error(`exponent too large (max ${MAX_EXPONENT})`);
-      if (bothBig(a, b) && b >= 0n) {
-        if (bitLength(a) * num(b) > MAX_RESULT_BITS) throw new Error('result too large');
-        return a ** b;
-      }
-      const r = Math.pow(num(a), num(b));
-      if (Number.isNaN(r)) throw new Error('result is not a real number');
-      return r;
-    }
-    default: throw new Error('unsupported operator');
-  }
-}
-
-export function safeEval(expr) {
-  expr = String(expr).trim();
-  if (!expr) throw new Error('nothing to calculate');
-  if (expr.length > 200) throw new Error('expression too long');
-  const tokens = tokenize(expr);
-  let i = 0;
-  const isOp = (...ops) => tokens[i] && tokens[i].t === 'op' && ops.includes(tokens[i].v);
-
-  const parseExpr = () => {
-    let left = parseTerm();
-    while (isOp('+', '-')) left = applyOp(tokens[i++].v, left, parseTerm());
-    return left;
-  };
-  const parseTerm = () => {
-    let left = parseUnary();
-    while (isOp('*', '/', '//', '%')) left = applyOp(tokens[i++].v, left, parseUnary());
-    return left;
-  };
-  const parseUnary = () => { // unary binds looser than ** (so -2**2 = -4, like Python)
-    if (isOp('+')) { i++; return parseUnary(); }
-    if (isOp('-')) { i++; return -parseUnary(); }
-    return parsePower();
-  };
-  const parsePower = () => {
-    const base = parsePrimary();
-    if (isOp('**')) { i++; return applyOp('**', base, parseUnary()); }
-    return base;
-  };
-  const parsePrimary = () => {
-    const tok = tokens[i++];
-    if (!tok) throw new Error('unexpected end of expression');
-    if (tok.t === 'num') return tok.v;
-    if (tok.v === '(') {
-      const v = parseExpr();
-      if (!isOp(')')) throw new Error('missing )');
-      i++;
-      return v;
-    }
-    throw new Error(`unexpected "${tok.v}"`);
-  };
-
-  const result = parseExpr();
-  if (i < tokens.length) throw new Error(`unexpected "${tokens[i].v}"`);
-  if (typeof result === 'number' && !Number.isFinite(result)) throw new Error('result is too large');
-  return result;
-}
-
-// Whole numbers without ".0"; decimals rounded to 12 significant digits.
-export function formatNumber(v) {
-  if (typeof v === 'bigint') return v.toString();
-  if (Number.isInteger(v) && Math.abs(v) < 1e15) return String(v === 0 ? 0 : v);
-  return String(Number(v.toPrecision(12)));
-}
 
 // ------------------------------------------------------------------- helpers
 const pad = (n) => String(n).padStart(2, '0');
@@ -188,6 +74,13 @@ const EMOJI = {
 export function createEngine(ctx) {
   const commands = new Map(); // primary name -> command (used by help, so no alias dupes)
   const lookup = new Map();   // name or alias -> command
+
+  let apps = []; // installed apps, filled by refreshApps()
+
+  async function refreshApps() {
+    const found = await ctx.apps.list();
+    if (found.length) apps = found;
+  }
 
   // Register a command. fn(arg, spark) returns a string, null, or a Promise of those.
   // opts: { help, aliases, quiet } - quiet commands hide the bar after they succeed.
@@ -261,7 +154,27 @@ export function createEngine(ctx) {
       await ctx.openUrl(`https://${target}`); // looks like example.com
       return `Opening ${target}`;
     }
-    return (await ctx.openTarget(target)) ? `Opening ${target}` : `Couldn't open '${target}'`;
+    const isPath = /[\\/~]/.test(target);
+    const best = isPath ? null : findApps(apps, target, 1)[0];
+    if (best && best.score >= SURE) return launchApp(best.app);
+    return (await ctx.openTarget(target)) ? `Opening ${target}` : `Couldn't open '${target}'. To search the web, type: g ${target}`;
+  }
+
+  async function launchApp(app) {
+    return (await ctx.apps.launch(app.id)) ? `Opening ${app.name}` : `Couldn't open '${app.name}'`;
+  }
+
+  // Quick links from Settings, with lower-case names.
+  const quickLinks = () => Object.entries(ctx.getConfig().aliases || {}).map(([name, target]) => ({ name: name.toLowerCase(), target }));
+
+  // Runs a suggested app or link (commands are completed instead, so you can add text).
+  async function openItem(item) {
+    try {
+      const text = await (item.kind === 'app' ? launchApp(item) : launch(item.target));
+      return { name: 'open', text, hide: !FAILURE.test(text) };
+    } catch (err) {
+      return { name: 'open', text: `Error: ${err && err.message ? err.message : err}`, hide: false };
+    }
   }
 
   async function fetchText(url) {
@@ -278,8 +191,8 @@ export function createEngine(ctx) {
   // ======================================================= the basics
   command('open', { help: 'open <name|app|website|file> - open anything', aliases: ['o'], quiet: true }, (arg) => {
     if (!arg) return 'Usage: open <name|app|website|file>';
-    const aliases = Object.fromEntries(Object.entries(ctx.getConfig().aliases || {}).map(([k, v]) => [k.toLowerCase(), v]));
-    return launch(aliases[arg.toLowerCase()] || arg);
+    const link = quickLinks().find((l) => l.name === arg.toLowerCase());
+    return launch(link ? link.target : arg);
   });
 
   command('calc', { help: 'calc <math> - calculator (+ - * / // % ^)', aliases: ['='] }, (arg) =>
@@ -498,7 +411,7 @@ export function createEngine(ctx) {
   });
   command('pick', { help: 'pick a, b, c - let Spark choose', aliases: ['choose'] }, (arg) => {
     const options = arg.split(/\s*(?:,|\bor\b)\s*/i).filter(Boolean);
-    return options.length > 1 ? `✻ ${options[randomInt(0, options.length)]}` : 'Usage: pick pizza, burger, sushi';
+    return options.length > 1 ? `⚡ ${options[randomInt(0, options.length)]}` : 'Usage: pick pizza, burger, sushi';
   });
   command('coin', { help: 'coin - flip a coin', aliases: ['flip'] }, () => (randomInt(0, 2) ? 'Heads' : 'Tails'));
   command('dice', { help: 'dice [sides] - roll a die (6)', aliases: ['roll'] }, (arg) => {
@@ -805,21 +718,31 @@ export function createEngine(ctx) {
     const mathish = text.startsWith('=') ? text.slice(1)
       : /^[\d\s.+\-*/%^()]+$/.test(text) && /\d\s*[-+*/%^]/.test(text) ? text : null;
     if (mathish) { try { preview = formatNumber(safeEval(mathish)); } catch { /* not finished yet */ } }
-    if (/\s/.test(text)) return { items: [], preview }; // typing arguments: get out of the way
+    const [first] = text.toLowerCase().split(/\s+/);
+    const typingArguments = /\s/.test(text) && lookup.has(first);
+    if (mathish || typingArguments) return { items: [], preview }; // get out of the way
     const word = text.toLowerCase();
-    const scored = [];
-    for (const c of commands.values()) {
-      const names = [c.name, ...c.aliases];
-      let score = 0;
-      if (names.includes(word)) score = 100;
-      else if (names.some((n) => n.startsWith(word))) score = 80 - c.name.length;
-      else if (word.length > 1 && c.name.includes(word)) score = 40;
-      else if (word.length > 2 && c.help.toLowerCase().includes(word)) score = 20;
-      if (score) scored.push({ name: c.name, help: c.help, score });
+    const found = findApps(apps, text).map(({ app, score }) => ({ kind: 'app', name: app.name, id: app.id, help: 'Open app', score }));
+    for (const l of quickLinks()) {
+      if (l.name.startsWith(word)) found.push({ kind: 'link', name: l.name, target: l.target, help: l.target.replace(/^https?:\/\/(www\.)?/, ''), score: l.name === word ? 101 : 70 });
     }
-    scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-    return { items: scored.slice(0, 5), preview };
+    // Enter opens a sure app match only when the word isn't a command, so commands come first otherwise.
+    const commandWins = lookup.has(word);
+    for (const c of commands.values()) {
+      const score = commandScore(c, word);
+      if (score) found.push({ kind: 'command', name: c.name, help: c.help, score: commandWins && score === 100 ? 200 : score });
+    }
+    found.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    return { items: found.slice(0, 6), preview };
   }
 
-  return { execute, command, loadPlugins, suggest, commands, lookup, spark };
+  function commandScore(c, word) {
+    const names = [c.name, ...c.aliases];
+    if (names.includes(word)) return 100;
+    if (names.some((n) => n.startsWith(word))) return 74 - c.name.length;
+    if (word.length > 1 && c.name.includes(word)) return 40;
+    return word.length > 2 && c.help.toLowerCase().includes(word) ? 20 : 0;
+  }
+
+  return { execute, openItem, refreshApps, command, loadPlugins, suggest, commands, lookup, spark };
 }

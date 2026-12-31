@@ -1,35 +1,18 @@
-<div align="center">
-
-<img src="src-tauri/icons/128x128@2x.png" width="96" alt="Spark logo">
+<img src="docs/icon.svg" width="72" alt="">
 
 # Spark
 
-**Press a shortcut. Type. Done.**
+Spark is a command bar for Windows, macOS and Linux. Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>, type a few letters, and it opens an app, searches the web, does a sum, saves a note or sets a timer.
 
-A tiny command bar for your desktop that opens apps, searches the web, does math, takes notes, sets timers and asks your own AI, without touching the mouse.
+![Spark's bar with "vis" typed, suggesting Visual Studio Code](docs/bar.png)
 
-Windows 10 / 11 · macOS · Linux · light enough for old laptops
+[Download the latest version](https://github.com/Denizprof/spark/releases/latest) · [Report a problem](https://github.com/Denizprof/spark/issues/new/choose)
 
-[![Download Spark](https://img.shields.io/badge/Download-Spark-d97757?style=for-the-badge)](https://github.com/Denizprof/spark/releases/latest)
-
-[![Latest release](https://img.shields.io/github/v/release/Denizprof/spark?color=d97757&label=version)](https://github.com/Denizprof/spark/releases/latest)
-[![Windows · macOS · Linux](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-555)](https://github.com/Denizprof/spark/releases/latest)
-
-[Commands](#commands) · [Make it yours](#make-it-yours) · [Plugins](#plugins) · [Report a problem](https://github.com/Denizprof/spark/issues/new/choose)
-
-</div>
-
----
-
-## Why Spark
-
-- **Instant:** <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> opens the bar from anywhere, and <kbd>Esc</kbd> closes it.
-- **Easy:** suggestions appear as you type. <kbd>Tab</kbd> completes a command, <kbd>↑</kbd>/<kbd>↓</kbd> pick one, and math answers itself (`12*7` shows `= 84` live).
-- **Light:** built with Tauri, which uses the web engine your OS already has. There's no bundled browser: the Windows program is about 5 MB and uses around 30 MB of memory, so it runs fine on old or cheap laptops.
-- **115+ commands** built in, and you can add your own with a few lines of JavaScript.
-- **Private:** your notes, to-dos and settings stay on your computer. The AI runs locally through [Ollama](https://ollama.com).
-- **Easy on the eyes:** a soft floating bar with automatic light and dark mode. Drag it anywhere with the middle mouse button.
-- **Yours to customize:** change the shortcut, add your own quick links, and write your own commands. See [Make it yours](#make-it-yours).
+- **Apps:** type part of a name (`chr`, `vsc`, `studio code`) and press <kbd>Enter</kbd>. The first letters of each word work too.
+- **Sums:** type `12*7` and the bar shows `= 84` while you type.
+- **Commands:** more than 115 are built in, and a few lines of JavaScript add your own.
+- **Your data:** notes, to-dos and settings are files on your computer. Commands that need the internet, such as `weather`, contact that service only when you use them.
+- **Size:** Spark uses the web engine your system already has (Tauri), so the Windows program is about 5 MB.
 
 ## Download
 
@@ -56,7 +39,9 @@ The first time Spark runs, a settings window opens. Pick your shortcut, add quic
 
 ## Commands
 
-Type `help` to see them all, or `help <word>` to search. Anything that isn't a command gets opened, so `github`, `notepad`, `~/Documents` and `example.com` all just work.
+Type `help` to see them all, or `help <word>` to search. Anything that isn't a command gets opened: an app, a quick link (`github`), a folder (`~/Documents`) or a website (`example.com`). <kbd>Tab</kbd> completes a command, <kbd>↑</kbd>/<kbd>↓</kbd> pick a suggestion and <kbd>Esc</kbd> closes the bar. Drag it with the middle mouse button.
+
+Commands win over apps with the same name. If you have Spotify installed, `spotify` still searches the website; `open spotify` opens the app.
 
 | | Commands |
 | --- | --- |
@@ -91,7 +76,7 @@ ask how do I center a div
 
 ## Make it yours
 
-Spark is built to be customized. You don't need to know how to code for the first three:
+The first three need no code:
 
 | What | How |
 | --- | --- |
@@ -132,6 +117,7 @@ Settings, notes (`notes.md`), to-dos (`todo.txt`) and plugins are kept in your u
 ```bash
 npm install
 npm test          # engine tests
+npm run test:rust # tests for the desktop side
 npm run dev       # run Spark in development
 npm run build     # build the installer for this computer
 ```
@@ -140,7 +126,7 @@ Pushing a tag like `v1.0.0` makes GitHub Actions build Spark for Windows, macOS 
 
 ## Roadmap
 
-- Fuzzy search through files and apps
+- Search through files
 - Calendar and email commands
 - Themes and custom accent colors
 - Plugin gallery

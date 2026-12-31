@@ -37,6 +37,10 @@ const ctx = {
   getConfig: () => config,
   openUrl: (url) => invoke('open_url', { url }),
   openTarget: (target) => invoke('open_target', { target }),
+  apps: {
+    list: () => invoke('installed_apps'),
+    launch: (id) => invoke('launch_app', { id }),
+  },
   openFolder: (kind) => invoke('open_folder', { kind }),
   files: {
     read: (name) => invoke('read_data', { name }),
@@ -77,8 +81,23 @@ async function boot() {
   config = state.config;
   platform = state.platform;
   engine = createEngine(ctx);
+  refreshApps();
   const errors = await engine.loadPlugins(await invoke('list_plugins'));
   pluginNotice = errors.length ? `Plugin errors: ${errors.join('; ')}` : null;
+}
+
+// Listing apps takes a second or two, so it happens in the background.
+const APPS_MAX_AGE = 10 * 60 * 1000;
+let appsReadAt = 0;
+async function refreshApps() {
+  appsReadAt = Date.now();
+  try {
+    await engine.refreshApps();
+    updateSuggestions();
+  } catch (err) {
+    appsReadAt = 0; // try again the next time the bar opens
+    console.error('Could not list the installed apps', err);
+  }
 }
 
 // ------------------------------------------------------------ UI
@@ -113,7 +132,7 @@ function setOutput(text) {
 function renderSuggestions() {
   list.replaceChildren(...items.map((s, i) => {
     const li = document.createElement('li');
-    if (i === active) li.className = 'active';
+    li.className = `${s.kind}${i === active ? ' active' : ''}`;
     const name = document.createElement('span');
     name.className = 'name';
     name.textContent = s.name;
@@ -121,7 +140,7 @@ function renderSuggestions() {
     help.className = 'help';
     help.textContent = s.help.includes(' - ') ? s.help.split(' - ').slice(1).join(' - ') : s.help;
     li.append(name, help);
-    li.addEventListener('mousedown', (e) => { e.preventDefault(); complete(i); });
+    li.addEventListener('mousedown', (e) => { e.preventDefault(); choose(i); });
     return li;
   }));
   list.hidden = items.length === 0;
@@ -139,22 +158,35 @@ function updateSuggestions() {
 
 function complete(i) {
   if (!items[i]) return;
+  if (items[i].kind !== 'command') { input.value = items[i].name; input.focus(); updateSuggestions(); return; }
   input.value = `${items[i].name} `;
   active = -1;
   input.focus();
   updateSuggestions();
 }
 
+// Commands may need more text, so they are only filled in. Apps and links open.
+function choose(i) {
+  if (!items[i]) return;
+  if (items[i].kind === 'command') complete(i);
+  else run(items[i].name, () => engine.openItem(items[i]));
+}
+
 async function runLine() {
-  if (active >= 0 && items[active]) { complete(active); return; }
+  if (active >= 0 && items[active]) { choose(active); return; }
   const line = input.value.trim();
   if (!line || !engine) return;
+  await run(line, () => engine.execute(line));
+}
+
+async function run(line, action) {
+  const pending = action(); // before the suggestions are cleared below
   if (history[history.length - 1] !== line) history.push(line);
   histPos = history.length;
   items = [];
   renderSuggestions();
   preview.hidden = true;
-  const res = await engine.execute(line);
+  const res = await pending;
   setOutput(res.text);
   output.classList.toggle('mono', MONO.has(res.name));
   if (res.hide) {
@@ -230,6 +262,7 @@ listen('bar:show', ({ payload }) => {
   void pill.offsetWidth; // replay the pop-in animation
   pill.style.animation = '';
   input.focus();
+  if (engine && Date.now() - appsReadAt > APPS_MAX_AGE) refreshApps();
 });
 listen('bar:output', ({ payload }) => { cancelHide(); setOutput(payload); });
 listen('bar:beep', () => beep());

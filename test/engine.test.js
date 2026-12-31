@@ -1,11 +1,15 @@
 // Headless tests for the command engine: npm test
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createEngine, safeEval, formatNumber } from '../src/engine.js';
+import { createEngine } from '../src/engine.js';
+import { formatNumber, safeEval } from '../src/calc.js';
+import { scoreApp } from '../src/apps.js';
+
+const APPS = ['Google Chrome', 'Chrome Remote Desktop', 'Visual Studio Code', 'Spotify', 'Yazı Tipleri', 'Calculator', 'Word'].map((name) => ({ name, id: `id:${name}` }));
 
 function setup() {
   const files = {};
-  const log = { urls: [], targets: [], folders: [], posted: [], alerts: [], later: [], clip: '', http: [] };
+  const log = { launched: [], urls: [], targets: [], folders: [], posted: [], alerts: [], later: [], clip: '', http: [] };
   const config = {
     hotkey: 'Ctrl+Shift+Space',
     aliases: { github: 'https://github.com' },
@@ -18,6 +22,7 @@ function setup() {
     getConfig: () => config,
     openUrl: async (u) => log.urls.push(u),
     openTarget: async (t) => { log.targets.push(t); return t === 'notepad'; },
+    apps: { list: async () => APPS, launch: async (id) => { log.launched.push(id); return true; } },
     openFolder: async (k) => log.folders.push(k),
     files: {
       read: async (n) => files[n] || '',
@@ -116,7 +121,7 @@ test('opening: searches, aliases, domains, apps, failures', async () => {
   assert.equal(log.urls.at(-1), 'https://example.com');
   assert.equal((await engine.execute('notepad')).text, 'Opening notepad');
   const fail = await engine.execute('nosuchapp');
-  assert.equal(fail.text, "Couldn't open 'nosuchapp'");
+  assert.equal(fail.text, "Couldn't open 'nosuchapp'. To search the web, type: g nosuchapp");
   assert.equal(fail.hide, false);
   await engine.execute('downloads');
   assert.deepEqual(log.folders, ['downloads']);
@@ -151,7 +156,7 @@ test('tools: conv, pct, tip, color, base64, hash, uuid, count, rand, pick, slug'
   assert.equal((await run('uuid')).length, 36);
   assert.equal(await run('count a b c'), '3 words, 5 characters, 1 line(s)');
   assert.equal(await run('rand 5 5'), '5');
-  assert.match(await run('pick tea, coffee'), /^✻ (tea|coffee)$/);
+  assert.match(await run('pick tea, coffee'), /^⚡ (tea|coffee)$/);
   assert.equal(await run('slug Héllo World!'), 'hello-world');
   assert.equal(await run('title hello big world'), 'Hello Big World');
 });
@@ -225,4 +230,49 @@ test('suggestions and live math preview', async () => {
   assert.equal(engine.suggest('2+').preview, null);
   assert.deepEqual(engine.suggest('weather lon').items, []);
   assert.deepEqual(engine.suggest('').items, []);
+});
+
+test('apps: found by prefix, any word, initials and without accents', () => {
+  assert.equal(scoreApp('Spotify', 'spotify'), 100);
+  assert.ok(scoreApp('Google Chrome', 'chr') >= 60);
+  assert.ok(scoreApp('Visual Studio Code', 'vsc') >= 60);
+  assert.ok(scoreApp('Visual Studio Code', 'code vis') >= 60);
+  assert.ok(scoreApp('Yazı Tipleri', 'yazi') >= 60);
+  assert.equal(scoreApp('Spotify', 's'), 0);
+  assert.equal(scoreApp('Spotify', 'hello world'), 0);
+});
+
+test('apps: Enter opens the app that is suggested first', async () => {
+  const { engine, log } = setup();
+  await engine.refreshApps();
+  for (const [typed, name] of [['vsc', 'Visual Studio Code'], ['visual st', 'Visual Studio Code'], ['wor', 'Word']]) {
+    assert.equal(engine.suggest(typed).items[0].name, name, typed);
+    const res = await engine.execute(typed);
+    assert.equal(res.text, `Opening ${name}`);
+    assert.equal(res.hide, true);
+    assert.equal(log.launched.at(-1), `id:${name}`);
+  }
+});
+
+test('apps: commands, links and paths keep priority', async () => {
+  const { engine, log, config } = setup();
+  await engine.refreshApps();
+  assert.equal(engine.suggest('calc').items[0].name, 'calc');
+  assert.equal(engine.suggest('spotify').items[0].kind, 'command'); // the search command
+  assert.deepEqual(engine.suggest('google chrome').items, []);       // "google" is a command
+  config.aliases.word = 'https://example.org/word';
+  assert.equal(engine.suggest('word').items[0].kind, 'link');
+  await engine.execute('word');
+  assert.equal(log.urls.at(-1), 'https://example.org/word');
+  await engine.execute('~/word');
+  assert.equal(log.targets.at(-1), '~/word');
+  assert.deepEqual(log.launched, []);
+});
+
+test('apps: choosing a suggestion opens exactly that one', async () => {
+  const { engine, log } = setup();
+  await engine.refreshApps();
+  const item = engine.suggest('chrome').items.find((i) => i.name === 'Google Chrome');
+  assert.equal((await engine.openItem(item)).text, 'Opening Google Chrome');
+  assert.deepEqual(log.launched, ['id:Google Chrome']);
 });

@@ -3,6 +3,8 @@
 // command engine itself is JavaScript (src/engine.js) running in the bar.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod apps;
+
 use serde_json::{json, Map, Value};
 use std::{
     fs,
@@ -33,6 +35,7 @@ struct State {
     config: Mutex<Value>,
     notice: Mutex<Option<String>>,
     clips: Mutex<Vec<String>>,
+    apps: Mutex<Vec<apps::InstalledApp>>,
     visible: Mutex<bool>,
     custom_pos: Mutex<Option<PhysicalPosition<i32>>>,
     drag_origin: Mutex<Option<(PhysicalPosition<i32>, f64)>>,
@@ -332,39 +335,6 @@ fn platform_name() -> &'static str {
     }
 }
 
-fn expand_home(target: &str) -> PathBuf {
-    if let Some(rest) = target.strip_prefix('~') {
-        let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
-        return PathBuf::from(format!("{home}{rest}"));
-    }
-    PathBuf::from(target)
-}
-
-fn launch_app(name: &str) -> bool {
-    if cfg!(windows) {
-        // Start-Process finds Start-menu/App Paths names like "notepad" or "chrome",
-        // and fails quietly (no popup) when nothing matches.
-        hidden(Command::new("powershell").args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-Command",
-            "Start-Process -FilePath $args[0]",
-            name,
-        ]))
-        .status()
-        .map(|s| s.success())
-        .unwrap_or(false)
-    } else if cfg!(target_os = "macos") {
-        Command::new("open").args(["-a", name]).status().map(|s| s.success()).unwrap_or(false)
-    } else {
-        let mut parts = name.split_whitespace();
-        match parts.next() {
-            Some(exe) => Command::new(exe).args(parts).spawn().is_ok(),
-            None => false,
-        }
-    }
-}
-
 fn run_output(cmd: &mut Command) -> String {
     hidden(cmd)
         .output()
@@ -418,7 +388,7 @@ fn close_settings(app: AppHandle) {
         let _ = win.destroy();
     }
     let hotkey = app.state::<State>().config.lock().unwrap()["hotkey"].as_str().unwrap_or_default().to_string();
-    post(&app, &format!("Spark is ready ✻  Press {hotkey} anytime."));
+    post(&app, &format!("Spark is ready. Press {hotkey} anytime."));
     let handle = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(2600));
@@ -553,16 +523,6 @@ fn open_url(app: AppHandle, url: String) -> Result<(), String> {
         return Err("only web links can be opened this way".into());
     }
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
-}
-
-/// A file or folder if it exists, otherwise an app by name.
-#[tauri::command]
-async fn open_target(app: AppHandle, target: String) -> bool {
-    let path = expand_home(target.trim());
-    if path.exists() {
-        return app.opener().open_path(path.to_string_lossy(), None::<&str>).is_ok();
-    }
-    tauri::async_runtime::spawn_blocking(move || launch_app(&target)).await.unwrap_or(false)
 }
 
 #[tauri::command]
@@ -791,7 +751,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             get_state, save_settings, close_settings, open_settings, reload_config,
             bar_hide, bar_post, bar_resize, bar_drag_start, bar_drag_move, bar_drag_end, alert_later,
-            read_data, write_data, append_data, list_plugins, open_url, open_target, open_folder,
+            read_data, write_data, append_data, list_plugins, open_url, open_folder,
+            apps::open_target, apps::installed_apps, apps::launch_app,
             clipboard_read, clipboard_write, clip_history, http, sys_info, local_ip, list_apps,
             lock_screen, quit
         ])
